@@ -72,13 +72,13 @@ def _room():
 
 ROOM = _room()
 _rng = np.random.default_rng(11)
-GRAIN = [_rng.normal(0, 4.2, (H // 2, W // 2, 1)).astype(np.float32) for _ in range(6)]
+GRAIN = [_rng.normal(0, 3.2, (H // 2, W // 2, 1)).astype(np.float32) for _ in range(6)]
 def room(): return Image.fromarray(ROOM.copy())
 
 
 def finish(arr, t, dur, k, fade_in=0.0, fade_out=0.0):
     """Grain, then fades through black."""
-    g = GRAIN[k % len(GRAIN)]
+    g = GRAIN[(k // 6) % len(GRAIN)]          # grain refreshes 5 times a second: texture without the bitrate of per-frame noise
     g = np.repeat(np.repeat(g, 2, 0), 2, 1)
     out = arr.astype(np.float32) + g
     a = 1.0
@@ -499,7 +499,7 @@ class Film:
             if k == 0: fi = 0.8
             nf = int(round((t + s["dur"]) * FPS)) - int(round(t * FPS)); tmp = sc / f"{s['name']}.mp4"
             p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
+                                  "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-tune", "grain", "-maxrate", "12M", "-bufsize", "24M", "-pix_fmt", "yuv420p", str(tmp)], stdin=subprocess.PIPE)
             for f in range(nf):
                 tt = f / FPS; arr = np.array(at(tt).convert("RGB")).astype(np.float32)
                 arr = arr * (1 - la) + lc * la
