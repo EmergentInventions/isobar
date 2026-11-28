@@ -48,7 +48,8 @@ def when_said(name, text):
     if not mk or not ft: return None
     j = max(range(len(mk)), key=lambda j: (len(ft & toks(mk[j][2])), -j))
     return LEAD + mk[j][0] if ft & toks(mk[j][2]) else None
-MAXSRC = max(s["sources"] or 0 for s in ST)
+FEAT = S.get("feature")   # in-depth feature (e.g. Load-Bearing): news-only screens are swapped, see feature.py
+MAXSRC = max([s["sources"] or 0 for s in ST] + [1])
 NTOP = sum(1 for s in ST if s["segment"] == "top")
 RADAR_IDX = [i for i, s in enumerate(ST) if s["segment"] == "radar"]   # playback positions of Below the Radar
 PAPER, INK, SOFT, LINE, ACC = (247, 244, 238), (22, 24, 29), (112, 112, 118), (214, 208, 198), (176, 52, 40)
@@ -112,7 +113,7 @@ def ticker_band(im):
     d = ImageDraw.Draw(im)
     d.line([0, TY, W, TY], fill=LINE, width=1)
     d.rectangle([0, TY, LABEL_W, H], fill=INK)
-    d.text((LABEL_W // 2, TY + 45), "HEADLINES", font=sans("Bold", 18), fill=PAPER, anchor="mm")
+    d.text((LABEL_W // 2, TY + 45), FEAT["series"].upper() if FEAT else "HEADLINES", font=sans("Bold", 18), fill=PAPER, anchor="mm")
 def make_strip():
     sep = "      ·      "
     text = sep.join(s["headline"] for s in ST) + sep
@@ -280,7 +281,7 @@ def sc_cold():
     mk = marks(name) or [[0, DUR[name], TEXT[name]]]
     F = serif(600, 68); states = []
     d0 = ImageDraw.Draw(base)
-    d0.text((110, 150), "TOP STORY  \u00b7  " + ST[0]["label"].upper(), font=sans("Bold", 24), fill=(255, 214, 205) if photo else ACC, anchor="ls")
+    d0.text((110, 150), FEAT["label"] if FEAT else "TOP STORY  \u00b7  " + ST[0]["label"].upper(), font=sans("Bold", 24), fill=(255, 214, 205) if photo else ACC, anchor="ls")
     for k in range(len(mk) + 1):
         im = base.copy(); d = ImageDraw.Draw(im)
         lines = [ln for _, _, s in mk[:k] for ln in wrap(d, s, F, W - 220)]
@@ -421,6 +422,7 @@ def sc_clips():
     return at, None, None, dur, False
 
 def sc_intro():
+    if FEAT: return sc_intro_feature()
     base = paper(); masthead(base); ticker_band(base); d = ImageDraw.Draw(base)
     d.text((90, 190), "Today's stories", font=serif(600, 72), fill=INK, anchor="ls")
     d.text((90, 236), f"{['Zero','One','Two','Three','Four','Five','Six','Seven','Eight'][NTOP]} most covered, ranked by number of outlets, and {['zero','one','two','three','four','five'][N - NTOP]} below the radar, picked for impact.", font=sans("Regular", 25), fill=SOFT, anchor="ls")
@@ -452,6 +454,30 @@ def sc_intro():
         states.append(np.array(im))
     dur = DUR["01_intro"] + LEAD + TAIL
     return states, (lambda t: 0 if t < 0.5 else min(len(rows), int((t - 0.5) / 0.4) + 1)), None, dur, True
+
+def sc_intro_feature():
+    """Episode title card: series, episode title, then the chapters listed as the intro is read."""
+    base = paper(); masthead(base); ticker_band(base); d = ImageDraw.Draw(base)
+    d.text((90, 200), FEAT["series"].upper(), font=sans("Bold", 26), fill=ACC, anchor="ls")
+    y = 290
+    for ln in wrap(d, FEAT["title"], serif(600, 84), W - 180)[:2]:
+        d.text((90, y), ln, font=serif(600, 84), fill=INK, anchor="ls"); y += 92
+    if FEAT.get("strapline"):
+        d.text((92, y - 30), FEAT["strapline"], font=sans("Regular", 28), fill=SOFT, anchor="ls")
+    rows, y = [], y + 50
+    for i, st in enumerate(ST):
+        y += 56; rows.append((i, y))
+    states = []
+    for k in range(len(rows) + 1):
+        im = base.copy(); dd = ImageDraw.Draw(im)
+        for i, yy in rows[:k]:
+            dd.line([90, yy - 42, W - 90, yy - 42], fill=LINE, width=1)
+            dd.text((90, yy), f"{i+1:02d}", font=serif(500, 31, True), fill=ACC, anchor="ls")
+            dd.text((165, yy), ST[i]["headline"], font=serif(500, 33), fill=INK, anchor="ls")
+            dd.text((W - 90, yy), ST[i]["category"], font=sans("SemiBold", 18), fill=SOFT, anchor="rs")
+        states.append(np.array(im))
+    dur = DUR["01_intro"] + LEAD + TAIL
+    return states, (lambda t: 0 if t < 0.8 else min(len(rows), int((t - 0.8) / 0.45) + 1)), None, dur, True
 
 def sc_radar():
     base = paper(); masthead(base); ticker_band(base); d = ImageDraw.Draw(base)
@@ -519,19 +545,24 @@ def sc_story(i):
         while fs > 50 and pd.textlength(label, font=serif(500, fs, True)) > MWd - 70: fs -= 4   # fit the panel
         pd.text((MWd // 2, MH // 2 - 20), label, font=serif(500, fs, True), fill=INK, anchor="mm")
         pd.line([MWd // 2 - 40, MH // 2 + 60, MWd // 2 + 40, MH // 2 + 60], fill=ACC, width=3)
-        pd.text((MWd // 2, MH // 2 + 110), f"{st['sources']} OUTLETS", font=sans("SemiBold", 20), fill=SOFT, anchor="mm")
+        if not FEAT: pd.text((MWd // 2, MH // 2 + 110), f"{st['sources']} OUTLETS", font=sans("SemiBold", 20), fill=SOFT, anchor="mm")
         base.paste(panel, (MX, MY), PMASK)
         if st.get("country") and st["country"] != label:   # one country, no single place: name it (unless the panel already does)
             d.text((MX, MY + MH + 38), st["country"], font=serif(400, 30, True), fill=INK, anchor="ls")
     ty = MY + MH + 90
     d.line([MX, ty - 16, MX + MWd, ty - 16], fill=LINE, width=1)
-    d.text((MX, ty + 10), "REPORTED BY", font=sans("SemiBold", 17), fill=SOFT, anchor="lm")
-    d.text((MX + MWd, ty + 10), f"{st['sources']} outlets", font=serif(600, 34), fill=INK, anchor="rm")
-    d.rectangle([MX, ty + 46, MX + MWd, ty + 52], fill=LINE)
-    d.rectangle([MX, ty + 46, MX + int(MWd * st["sources"] / MAXSRC), ty + 52], fill=ACC if st["segment"] == "top" else SOFT)
-    oy = ty + 82
-    for q, ln in enumerate(wrap(d, "Including " + st["outlet_line"], sans("Regular", 21), MWd)[:2]):
-        d.text((MX, oy + q * 28), ln, font=sans("Regular", 21), fill=SOFT, anchor="lm")
+    if FEAT:   # a feature cites its sources instead of an outlet count
+        d.text((MX, ty + 10), "SOURCES", font=sans("SemiBold", 17), fill=SOFT, anchor="lm")
+        for q, ln in enumerate(wrap(d, st.get("source_line") or "", sans("Regular", 22), MWd)[:3]):
+            d.text((MX, ty + 46 + q * 30), ln, font=sans("Regular", 22), fill=INK, anchor="lm")
+    else:
+        d.text((MX, ty + 10), "REPORTED BY", font=sans("SemiBold", 17), fill=SOFT, anchor="lm")
+        d.text((MX + MWd, ty + 10), f"{st['sources']} outlets", font=serif(600, 34), fill=INK, anchor="rm")
+        d.rectangle([MX, ty + 46, MX + MWd, ty + 52], fill=LINE)
+        d.rectangle([MX, ty + 46, MX + int(MWd * st["sources"] / MAXSRC), ty + 52], fill=ACC if st["segment"] == "top" else SOFT)
+        oy = ty + 82
+        for q, ln in enumerate(wrap(d, "Including " + st["outlet_line"], sans("Regular", 21), MWd)[:2]):
+            d.text((MX, oy + q * 28), ln, font=sans("Regular", 21), fill=SOFT, anchor="lm")
     if st.get("why"):
         d.text((MX, ty + 160), "WHY IT'S HERE", font=sans("SemiBold", 17), fill=ACC, anchor="lm")
         for q, ln in enumerate(wrap(d, st["why"], sans("Regular", 22), MWd)):
@@ -718,6 +749,7 @@ def make_card(c, w, h, p=1.0):
     return im
 
 def sc_outro():
+    if FEAT: return sc_outro_feature()
     base = paper(); masthead(base); ticker_band(base); d = ImageDraw.Draw(base)
     m = mark(130); base.paste(m, (90, 200), m)
     d.text((90, 440), "Back tomorrow", font=serif(600, 92), fill=INK, anchor="ls")
@@ -761,6 +793,58 @@ def sc_outro():
     return at, None, None, dur, True
 
 
+def sc_outro_feature():
+    """Closing card: the ask to viewers, next episode, the handle; sources roll on the right."""
+    base = paper(); masthead(base); ticker_band(base); d = ImageDraw.Draw(base)
+    m = mark(110); base.paste(m, (90, 190), m)
+    d.text((90, 400), FEAT["series"], font=serif(600, 92), fill=INK, anchor="ls")
+    y = 470
+    for ln in wrap(d, FEAT.get("ask", ""), sans("Regular", 32), 780)[:3]:
+        d.text((92, y), ln, font=sans("Regular", 32), fill=SOFT, anchor="ls"); y += 44
+    if FEAT.get("next"):
+        y += 40; d.text((92, y), "NEXT", font=sans("Bold", 20), fill=ACC, anchor="ls"); y += 50
+        for ln in wrap(d, FEAT["next"], serif(600, 44), 780)[:2]:
+            d.text((90, y), ln, font=serif(600, 44), fill=INK, anchor="ls"); y += 54
+    d.text((92, 900), "@IsobarNews", font=serif(600, 40), fill=ACC, anchor="ls")
+    X0, Y0, WW, WH = 1000, 130, 830, 820; lh = 44
+    roll = Image.new("L", (WW, len(S["all_outlets"]) * lh + 120), 0); rd = ImageDraw.Draw(roll)
+    rd.text((0, 30), "SOURCES", font=sans("Bold", 20), fill=170, anchor="lm")
+    for k, nm in enumerate(S["all_outlets"]):
+        rd.text((0, 90 + k * lh), nm, font=serif(500, 28), fill=255, anchor="lm")
+    R = np.array(roll).astype(np.float32) / 255.0
+    fade = np.ones(WH); fade[:90] = np.linspace(0, 1, 90); fade[-90:] = np.linspace(1, 0, 90)
+    BASE = np.array(base); BG = BASE[Y0:Y0 + WH, X0:X0 + WW].astype(np.float32)
+    dur = DUR["99_outro"] + LEAD + TAIL; end_off = max(0, R.shape[0] - WH + 60)
+    def at(t):
+        arr = BASE.copy(); p = min(1, t / max(0.1, dur - 2.5)); off = int(-WH * 0.6 + (end_off + WH * 0.6) * p)
+        win = np.zeros((WH, WW), np.float32); s0, s1 = max(0, off), min(R.shape[0], off + WH)
+        if s1 > s0: win[s0 - off:s1 - off] = R[s0:s1]
+        a = (win * fade[:, None])[..., None]
+        arr[Y0:Y0 + WH, X0:X0 + WW] = (BG * (1 - a) + np.array(INK) * a).astype(np.uint8)
+        return arr
+    return at, None, None, dur, True
+
+def make_thumbnail_feature(path):
+    """Series thumbnail: a huge terminal prompt with a blinking-cursor block on ink, the hook, the series name."""
+    TW_, TH_ = 1280, 720
+    im = Image.new("RGB", (TW_, TH_), INK); d = ImageDraw.Draw(im)
+    mf = Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf")
+    mono = ImageFont.truetype(str(mf), 400) if mf.exists() else sans("Bold", 400)
+    x0, y0, x1, y1 = d.textbbox((60, TH_ // 2), "$", font=mono, anchor="lm")
+    d.text((60, TH_ // 2), "$", font=mono, fill=ACC, anchor="lm")
+    d.rectangle([x1 + 24, y1 - 34, x1 + 124, y1], fill=PAPER)            # the cursor, on the prompt's baseline
+    tags = (S.get("title_tags") or [FEAT["title"]])[:2]; x = x1 + 170; fs = 104
+    while fs > 50 and max(d.textlength(t, font=serif(600, fs)) for t in tags) > TW_ - x - 40: fs -= 4
+    y = TH_ // 2 - int(fs * 1.25) * len(tags) // 2 + int(fs * 0.8)
+    for t in tags:
+        d.text((x, y), t, font=serif(600, fs), fill=PAPER, anchor="ls"); y += int(fs * 1.25)
+    lab = FEAT["series"].upper(); f = sans("Bold", 32)
+    d.rectangle([x, TH_ - 140, x + d.textlength(lab, font=f) + 40, TH_ - 84], fill=ACC)
+    d.text((x + 20, TH_ - 99), lab, font=f, fill=PAPER, anchor="ls")
+    m = mark(40); im.paste(m, (x, TH_ - 64), m)
+    d.text((x + 54, TH_ - 32), "Isobar.News", font=serif(600, 32), fill=PAPER, anchor="ls")
+    im.save(path)
+
 # ---------- captions, thumbnail, title ----------
 def _ts(x):
     ms = int(round(max(0, x) * 1000)); return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
@@ -794,6 +878,7 @@ def write_captions(L, path):
 def make_thumbnail(path):
     """1280x720. Right: the lead story's photo or map, full height. Left: wordmark, date and three short story tags
     (editorial 'title_tags', else the top headlines), then '+ N more'. Built to be picked out and read at phone size."""
+    if FEAT: return make_thumbnail_feature(path)
     TW_, TH_ = 1280, 720
     im = Image.fromarray(PAPER_ARR).resize((TW_, TH_), Image.LANCZOS); d = ImageDraw.Draw(im)
     VW = 560; vis, credit = lead_visual(VW, TH_)
@@ -925,5 +1010,5 @@ if __name__ == "__main__":
     json.dump(L, open(ED / f"scene_lengths_{ARGS.audio}.json", "w"), indent=1)
     print("captions:", write_captions(L, out.with_suffix(".srt")), "cues")
     make_thumbnail(ED / "thumbnail.png")
-    (ED / "title.txt").write_text(yt_title(S.get("title_lead") or ST[0]["headline"], ED.name, len(ST) - 1, S.get("title_tags")) + "\n")
+    (ED / "title.txt").write_text((FEAT.get("yt_title") or FEAT["title"]) + "\n" if FEAT else yt_title(S.get("title_lead") or ST[0]["headline"], ED.name, len(ST) - 1, S.get("title_tags")) + "\n")
     print("wrote", out)
