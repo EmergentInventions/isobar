@@ -133,7 +133,7 @@ def render(ed, sh, wav, marks, R, story_by_id):
     tw = ImageDraw.Draw(Image.new("L", (1, 1))).textlength(R.S["show"], font=serif(600, 96))
     R.wordmark(end, ((W - tw) / 2, 940), 96)
     de.text((W // 2, 1030), "Ten stories. Once a day.", font=sans("Regular", 40), fill=SOFT, anchor="mm")
-    de.text((W // 2, 1100), "Full bulletin on YouTube: Isobar News", font=sans("SemiBold", 38), fill=INK, anchor="mm")
+    de.text((W // 2, 1100), "Full bulletin on YouTube: @IsobarNews", font=sans("SemiBold", 38), fill=INK, anchor="mm")
     END_ARR = np.array(end)
 
     def frame(t):
@@ -196,7 +196,7 @@ def tag(s):
     s = re.sub(r"[^A-Za-z0-9 ]", " ", s or ""); return "#" + "".join(w.capitalize() if not w.isupper() else w for w in s.split()) if s.strip() else ""
 
 
-def post_text(sh, R, story_by_id):
+def post_text(sh, R, story_by_id, ed=None):
     sts = [story_by_id[p["id"]] for p in sh["parts"]]
     tags = ["#news", "#worldnews"] + [tag(x) for st in sts for x in ([st.get("label")] + (st.get("countries") or [st.get("country") or ""]))]
     tags = list(dict.fromkeys(t for t in tags if t and len(t) > 2))[:8] + ["#IsobarNews"]
@@ -209,6 +209,8 @@ def post_text(sh, R, story_by_id):
         if ph: lines.append(f"Photo: {ph['artist']} / Wikimedia Commons, {ph['license']}")
     if R.S.get("source") == "kagi":
         lines.append("Attribution: story clustering and summaries adapted from Kagi News, licensed under CC BY-NC 4.0.")
+    from .social import music_credit
+    if music_credit(ed): lines.append(music_credit(ed))
     return "\n".join(lines) + "\n"
 
 
@@ -228,7 +230,7 @@ def main():
     for sh in shorts:
         wav, marks = voiced[sh["slot"]]
         out, total = render(ed, sh, wav, marks, R, story_by_id)
-        (ed / "shorts" / f"isobar-{ed.name}-short{sh['slot']}.txt").write_text(post_text(sh, R, story_by_id))
+        (ed / "shorts" / f"isobar-{ed.name}-short{sh['slot']}.txt").write_text(post_text(sh, R, story_by_id, ed))
         print(f"shorts: {out.name} {total:.0f}s", flush=True)
 
 

@@ -102,7 +102,17 @@ def credits(sts, photos, source, ed=Path('.')):
             lines.append(f"Photo: {artist} / Wikimedia Commons, {ph.get('license')}")
         elif pid.startswith("File:") and (ed / "photos" / f"use_{safe(pid)}.jpg").exists(): lines.append(f"Photo: Wikimedia Commons, {pid} (see file page for author and licence)")
     if source == "kagi": lines.append(KAGI)
+    if music_credit(ed): lines.append(music_credit(ed))
     return "\n".join(lines)
+
+
+def music_credit(ed):
+    """'Music: The Chance by Audionautix is licensed under ...' from the licensed track's music.json, or None."""
+    if ed is None: return None
+    f = Path(ed).parent.parent / "assets" / "music" / "music.json"
+    if not f.exists(): return None
+    c = json.loads(f.read_text()).get("credit")
+    return f"Music: {c}" if c else None
 
 
 def first_sentences(text, n_chars):
@@ -118,8 +128,9 @@ def replies(cred, limit):
     """Replies to paste under a short post: first the YouTube line and the Kagi attribution,
     then photo credits, each reply within the platform limit."""
     lines = [l for l in (cred or "").split("\n") if l]
-    first = [MORE_REPLY] + [l for l in lines if l == KAGI]
-    rest = [l for l in lines if l != KAGI]
+    attrib = lambda l: l == KAGI or l.startswith("Music: ")       # attributions go in the first reply
+    first = [MORE_REPLY] + [l for l in lines if attrib(l)]
+    rest = [l for l in lines if not attrib(l)]
     chunks, cur = ["\n\n".join(first)], ""
     for line in rest:
         line = fit(line, limit)
