@@ -193,36 +193,49 @@ def track_bed(ed: Path, total: float):
     return out[:n] * 10 ** (m.get("gain_db", 0) / 20)
 
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("edition"); ap.add_argument("--video", required=True)
-    ap.add_argument("--audio", default="audio_draft"); ap.add_argument("--generated-bed", action="store_true")
-    a = ap.parse_args()
-    ed = Path(a.edition); vid = ed / a.video; tmp = ed / "_mix"; tmp.mkdir(exist_ok=True)
+def fitted_length(ed: Path, minimum: float):
+    """Shortest length >= minimum at which the track's own ending lands on a bar line (so its final hit ends the video).
+    Returns minimum unchanged when no licensed track is configured."""
+    f = ed.parent.parent / "assets" / "music" / "music.json"
+    if not f.exists(): return minimum
+    m = json.load(open(f)); bar = 4 * 60 / m["bpm"]; tail = m["duration"] - m["loop_end"]
+    import math
+    k = max(0, math.ceil((minimum - tail - m["loop_start"]) / bar - 1e-6))
+    return m["loop_start"] + k * bar + tail
+
+
+def mix_into(ed: Path, vid: Path, audio: str = None, effects: bool = True, extra_db: float = 0.0):
+    """Replace vid's soundtrack with voice + bed (ducked under speech) + sound effects. Leaves vid untouched on failure."""
     import soundfile as sf
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(vid), "-vn", "-ac", "1", "-ar", str(SR), str(tmp / "voice.wav")], check=True)
-    voice, _ = sf.read(tmp / "voice.wav", dtype="float32"); total = len(voice) / SR
-    bed, fx = build(ed, a.audio, total); bed, fx = bed[: len(voice)], fx[: len(voice)]
+    tmp = ed / "_mix"; tmp.mkdir(exist_ok=True); stem = vid.stem
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(vid), "-vn", "-ac", "1", "-ar", str(SR), str(tmp / f"{stem}.voice.wav")], check=True)
+    voice, _ = sf.read(tmp / f"{stem}.voice.wav", dtype="float32"); total = len(voice) / SR
     if (ed.parent.parent / "assets" / "music" / "music.json").exists():
         bed = track_bed(ed, total)[: len(voice)]
-    elif not a.generated_bed:
-        bed[:] = 0          # no licensed track configured and the generated score is retired: effects only
-    # levels: set the bed relative to the voice's speech level, then duck it under speech
+    else:
+        bed = np.zeros(len(voice), dtype=np.float32)
+    fx = np.zeros(len(voice), dtype=np.float32)
+    if effects and audio and (ed / f"sfx_events_{audio}.json").exists():
+        fx = build(ed, audio, total)[1][: len(voice)]
     env = np.sqrt(np.maximum(lp(voice ** 2, 6), 0))
     speech = np.percentile(env[env > 1e-4], 70) if np.any(env > 1e-4) else 0.05
-    bed_rms = np.sqrt(np.mean(bed ** 2)) + 1e-9
-    bed *= speech * 10 ** (LEVEL_DB / 20) / bed_rms
-    talk = np.clip(env / (speech * 0.35), 0, 1)
-    gain = lp((1 - DUCK * talk).astype(np.float32), 3)
-    fx *= speech / 0.5 * 0.9
-    mix = voice + bed * gain + fx
+    bed *= speech * 10 ** ((LEVEL_DB + extra_db) / 20) / (np.sqrt(np.mean(bed ** 2)) + 1e-9) if np.any(bed) else 0
+    gain = lp((1 - DUCK * np.clip(env / (speech * 0.35), 0, 1)).astype(np.float32), 3)
+    mix = voice + bed * gain + fx * (speech / 0.5 * 0.9)
     peak = np.max(np.abs(mix))
     if peak > 0.98: mix *= 0.98 / peak
-    sf.write(tmp / "mix.wav", np.stack([mix, mix], 1), SR)
-    out = vid.with_name(vid.stem + ".music.mp4")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(vid), "-i", str(tmp / "mix.wav"), "-map", "0:v", "-map", "1:a",
+    sf.write(tmp / f"{stem}.mix.wav", np.stack([mix, mix], 1), SR)
+    out = vid.with_name(stem + ".music.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(vid), "-i", str(tmp / f"{stem}.mix.wav"), "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(out)], check=True)
     out.replace(vid)
-    print(f"music: bed {LEVEL_DB} dB under speech, ducked {int(DUCK * 100)}%, {len(json.load(open(ed / f'sfx_events_{a.audio}.json'))['events'])} effects")
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("edition"); ap.add_argument("--video", required=True)
+    ap.add_argument("--audio", default="audio_draft"); a = ap.parse_args()
+    ed = Path(a.edition); mix_into(ed, ed / a.video, a.audio)
+    print(f"music: bed {LEVEL_DB} dB under speech, ducked {int(DUCK * 100)}%")
 
 
 if __name__ == "__main__":

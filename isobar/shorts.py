@@ -64,7 +64,8 @@ def render(ed, sh, wav, marks, R, story_by_id):
     serif, sans = R.serif, R.sans
     paper = np.ascontiguousarray(R.PAPER_ARR.transpose(1, 0, 2))       # portrait paper with the same contours
     adur = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(wav)]))
-    total = LEAD + adur + END
+    from .music import fitted_length
+    total = fitted_length(ed, LEAD + adur + END)    # end card stretches (under 2 s) so the music's final hit ends the clip
     radar = len(sh["parts"]) > 1
     # part time ranges (the hook belongs to the first part)
     ranges = []
@@ -182,7 +183,13 @@ def render(ed, sh, wav, marks, R, story_by_id):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(tmp), "-i", str(wav), "-filter_complex",
                     f"[1:a]adelay={int(LEAD * 1000)}|{int(LEAD * 1000)},apad[a]", "-map", "0:v", "-map", "[a]", "-shortest",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out)], check=True)
-    tmp.unlink(); return out, total
+    tmp.unlink()
+    try:
+        from .music import mix_into
+        mix_into(ed, out, effects=False)
+    except Exception as ex:
+        print(f"shorts: music skipped for slot {sh['slot']}: {ex!r} (clip kept without music)", flush=True)
+    return out, total
 
 
 def tag(s):
