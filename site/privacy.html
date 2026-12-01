@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Isobar.News</title>
+<meta name="description" content="How Isobar.News and its publishing tool handle data, including YouTube account access.">
+<link rel="canonical" href="https://isobar.news/privacy">
+<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta name="theme-color" content="#f7f4ee">
+<style>
+@font-face{font-family:"EB Garamond";src:url(/assets/garamond-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url(/assets/garamond-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url(/assets/garamond-400i.woff2) format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:Inter;src:url(/assets/inter-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url(/assets/inter-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--paper:#f7f4ee;--ink:#16181d;--soft:#62626a;--line:#d6d0c6;--acc:#b03428;--card:rgba(255,253,249,.72)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper) url(/assets/isobars.svg) center top/cover fixed;color:var(--ink);font:400 17px/1.6 Inter,system-ui,sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 28px}
+header{padding:34px 0 18px;border-bottom:2px solid var(--ink);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:flex;align-items:center;gap:14px;text-decoration:none}
+.brand img{width:44px;height:44px;border-radius:6px}
+.word{font:600 30px/1 "EB Garamond",Georgia,serif;letter-spacing:-.01em}
+.word span{color:var(--acc)}
+nav a{font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--soft);margin-left:22px}
+nav a:hover{color:var(--acc)}
+.hero{padding:88px 0 72px;max-width:760px}
+h1{font:600 clamp(42px,6.4vw,74px)/1.04 "EB Garamond",Georgia,serif;letter-spacing:-.015em;margin:0 0 26px}
+h1 em{font-weight:400;font-style:italic;color:var(--acc)}
+.lede{font-size:clamp(18px,2.1vw,21px);color:var(--soft);margin:0 0 34px;max-width:640px}
+.chip{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;font-size:14px;font-weight:600}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--acc);display:block}
+section{padding:58px 0;border-top:1px solid var(--line)}
+h2{font:600 34px/1.15 "EB Garamond",Georgia,serif;margin:0 0 10px}
+.sub{color:var(--soft);margin:0 0 32px;max-width:640px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;counter-reset:s;list-style:none;padding:0;margin:0}
+.steps li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 22px 20px;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:600 34px/1 "EB Garamond",Georgia,serif;color:var(--acc);margin-bottom:12px}
+.steps h3{font-size:16px;margin:0 0 6px}
+.steps p{margin:0;font-size:15px;color:var(--soft)}
+.split{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:start}
+.day{list-style:none;margin:0;padding:0}
+.day li{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);font-size:15px}
+.day li:last-child{border-bottom:0}
+.day b{font-weight:600}
+.btn{display:inline-block;margin-top:8px;background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;font-size:15px;padding:12px 20px;border-radius:8px}
+.btn:hover{background:var(--acc)}
+footer{border-top:2px solid var(--ink);padding:26px 0 48px;font-size:13.5px;color:var(--soft);display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between}
+footer p{margin:0;max-width:640px}
+@media (max-width:760px){
+  nav{display:none}
+  .hero{padding:56px 0 48px}
+  .split{grid-template-columns:1fr;gap:20px}
+  .day li{grid-template-columns:1fr;gap:2px}
+  body{background:var(--paper) url(/assets/isobars.svg) center top/1400px auto no-repeat}
+}
+.doc{max-width:720px;padding:64px 0 40px}
+.doc h1{font-size:clamp(38px,5.4vw,56px);margin-bottom:8px}
+.doc .meta{color:var(--soft);font-size:15px;margin:0 0 36px}
+.doc h2{font-size:26px;margin:38px 0 8px}
+.doc p,.doc li{max-width:680px}
+.doc ul{padding-left:22px}
+.doc li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/" aria-label="Isobar.News home"><img src="/assets/mark.svg" alt=""><span class="word">Isobar<span>.News</span></span></a>
+    <nav><a href="/#method">How it works</a><a href="/#open">Open code</a></nav>
+  </header>
+  <main class="doc">
+    <h1>Privacy policy</h1>
+    <p class="meta">Last updated 1 December 2026</p>
+    <p>Isobar.News is a daily news video published by Emergent Inventions LLC ("we"). This policy covers this website, the Isobar News videos, and the Isobar News uploader, the tool we use to publish our own videos to our own YouTube channel.</p>
+
+    <h2>This website</h2>
+    <p>The site has no accounts, forms, cookies, analytics or advertising, and runs no tracking scripts. It is hosted on GitHub Pages; like any web host, GitHub may log technical data such as IP addresses to run and secure the service, under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. Links to other sites (for example YouTube or Brave) are governed by those sites' own policies.</p>
+
+    <h2>The Isobar News uploader and YouTube</h2>
+    <p>The Isobar News uploader uses YouTube API Services. By using it you agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and your data is also handled under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+    <p>The uploader is used only by us, to publish Isobar News videos to the @IsobarNews channel. It is not offered to the public. When the channel owner authorises it, it is granted access to that YouTube account so it can:</p>
+    <ul>
+      <li>upload videos and set their titles, descriptions, tags and publishing time;</li>
+      <li>set video thumbnails;</li>
+      <li>add caption files to the videos it uploads;</li>
+      <li>read the channel's name and the status of the videos it uploaded, to confirm each upload worked.</li>
+    </ul>
+    <p>It does not read, collect or store viewers' data, comments, subscribers, watch history or any other personal information, and it does not change or delete videos it did not upload.</p>
+
+    <h2>What we store, and where</h2>
+    <ul>
+      <li><b>Authorisation token.</b> The token Google issues when access is granted is kept as an encrypted secret in our private GitHub repository and is used only by our automated publishing workflow. It is never published or shared.</li>
+      <li><b>Upload records.</b> For each video we keep its YouTube ID, link, privacy setting and upload time, so the same video is never uploaded twice.</li>
+    </ul>
+    <p>We do not sell, rent or share any of this with anyone, and we do not use it for advertising or profiling. Google data obtained through YouTube API Services is used only to provide the features above, in line with the <a href="https://developers.google.com/youtube/terms/developer-policies">YouTube API Services Developer Policies</a>.</p>
+
+    <h2>Keeping and deleting data</h2>
+    <p>The token is kept until access is revoked or the uploader is retired, and is then deleted from our repository. Upload records are kept for as long as the videos are published. Access can be revoked at any time from the <a href="https://myaccount.google.com/permissions">Google security settings page</a>; revoking it stops the uploader immediately. To ask us to delete stored data, <a href="https://github.com/EmergentInventions/isobar/issues">open an issue on GitHub</a>.</p>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes we will update this page and the date above. For questions about privacy, <a href="https://github.com/EmergentInventions/isobar/issues">open an issue on GitHub</a>.</p>
+  </main>
+  <footer>
+    <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+    <p>Story clustering and summaries adapted from Kagi News under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>. Photos from Wikimedia Commons, credited in each video.</p>
+    <p>© 2026 Emergent Inventions LLC</p>
+  </footer>
+</div>
+</body>
+</html>
