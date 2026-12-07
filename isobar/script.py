@@ -103,6 +103,35 @@ def intro_text(spoken, n_top, n_radar, n_all, minutes=None, teaser=None):
     return t
 
 
+POSTS_URL = "https://www.youtube.com/@IsobarNews/posts"
+
+
+def engage_block(e, stories, docs):
+    """Today's audience question (EDITORIAL.md section 7). Its spoken `ask` is appended to the narration of the scene
+    where it lands: the end of its story, or the end of the clippings wall when that story has the documentary slot.
+    Mutates `stories`/`docs` so the voice, captions and timings all pick it up. Returns what the renderer and uploader
+    need, or None."""
+    if not e or not e.get("ask") or not e.get("question"):
+        return None
+    i = next((k for k, x in enumerate(stories) if x["id"] == e.get("story")), None)
+    if i is None:
+        return None
+    kind = "poll" if e.get("kind") == "poll" and len(e.get("options") or []) >= 2 else "comment"
+    ask = e["ask"].strip()
+    if docs and docs["story"] == e["story"] and docs.get("clippings"):
+        docs["clippings"] = {**docs["clippings"], "narration": docs["clippings"]["narration"].strip() + " " + ask}
+        scene = f"{i+2:02d}c_clips"
+    else:
+        stories[i]["narration"] = stories[i]["narration"].strip() + " " + ask
+        scene = f"{i+2:02d}_story"
+    stories[i]["ask"] = ask
+    comment = (e.get("comment") or "").strip() or (
+        f"Today's poll: {e['question']} Vote on our Posts tab: {POSTS_URL}" if kind == "poll"
+        else f"Your say: {e['question']} Tell us below.")
+    return {"story": e["story"], "scene": scene, "kind": kind, "ask": ask, "question": e["question"].strip(),
+            "options": (e.get("options") or [])[:5] if kind == "poll" else None, "comment": comment}
+
+
 def build(d, date, strapline=None):
     c = load(d / "candidates.json")
     ed = load(d / "editorial.json") if (d / "editorial.json").exists() else {}
@@ -155,6 +184,7 @@ def build(d, date, strapline=None):
     docs = None
     if doc.get("story") in {x["id"] for x in stories} and (doc.get("timeline") or doc.get("clippings")):
         docs = {"story": doc["story"], "timeline": doc.get("timeline"), "clippings": doc.get("clippings")}
+    engage = engage_block(ed.get("engage"), stories, docs)
     body = [x["narration"] for x in stories] + [bumper, outro] + ([cold] if cold else [])
     if docs:
         body += [d["narration"] for d in (docs["timeline"], docs["clippings"]) if d]
@@ -163,7 +193,7 @@ def build(d, date, strapline=None):
     minutes = math.ceil(est_minutes(body + [intro0, "Isobar News. Today's news in under ten minutes."]))
     script = {
         "show": "Isobar.News", "title_lead": ed.get("title_lead"), "title_tags": ed.get("title_tags"),
-        "cold_open": cold, "promise_min": minutes, "doc": docs, "date": nice, "strapline": strapline, "source": c["source"],
+        "cold_open": cold, "promise_min": minutes, "doc": docs, "engage": engage, "date": nice, "strapline": strapline, "source": c["source"],
         "intro": {"narration": ed.get("intro") or intro_text(spoken, n_top, len(stories) - n_top, n_all, minutes, ed.get("teaser"))},
         "radar_bumper": bumper,
         "outro": {"narration": outro},

@@ -17,7 +17,12 @@ def main():
     for k, v in L.items():
         at[k] = t; t += v
     first_radar = next((i for i, x in enumerate(s["stories"]) if x["segment"] == "radar"), None)
-    out = [yt_title(s.get("title_lead") or s["stories"][0]["headline"], ed.name, len(s["stories"]) - 1, s.get("title_tags")), "", "Chapters", "0:00 Today's stories"]
+    out = [yt_title(s.get("title_lead") or s["stories"][0]["headline"], ed.name, len(s["stories"]) - 1, s.get("title_tags")), ""]
+    eng = s.get("engage")
+    if eng:   # above the fold: the first lines are what shows before "more"
+        out += [f"Your say: {eng['question']}",
+                ("Vote in today's poll: https://www.youtube.com/@IsobarNews/posts" if eng["kind"] == "poll" else "Tell us in the comments."), ""]
+    out += ["Chapters", "0:00 Today's stories"]
     for i, st in enumerate(s["stories"]):
         if i == first_radar and "08a_radar" in at:
             out.append(f"{mmss(at['08a_radar'])} Below the Radar")

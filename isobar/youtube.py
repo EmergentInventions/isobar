@@ -138,6 +138,27 @@ def status_for(publish_at=None):
     return s
 
 
+def comment(tok, vid, text):
+    """Top-level comment as the channel (needs the youtube.force-ssl scope, which ops/youtube_auth.py asks for).
+    The API cannot pin comments: pinning is one tap in YouTube Studio or the app. Returns the comment thread id or None."""
+    ch = requests.get(f"{API}/channels", params={"part": "id", "mine": "true"}, headers={"Authorization": f"Bearer {tok}"}, timeout=30)
+    cid = ((ch.json().get("items") or [{}])[0].get("id")) if ch.ok else None
+    if not cid:
+        print(f"youtube: comment skipped, channel id not found ({ch.status_code})", flush=True); return None
+    body = {"snippet": {"channelId": cid, "videoId": vid, "topLevelComment": {"snippet": {"textOriginal": text[:9000]}}}}
+    r = requests.post(f"{API}/commentThreads", params={"part": "snippet"}, json=body,
+                      headers={"Authorization": f"Bearer {tok}"}, timeout=60)
+    if r.status_code != 200:
+        print(f"youtube: comment not posted on {vid} ({r.status_code}): {r.text[:300]}", flush=True); return None
+    print(f"youtube: comment posted on {vid}; PIN IT in YouTube Studio (Comments > ⋮ > Pin)", flush=True)
+    return r.json()["id"]
+
+
+def engage(ed):
+    try: return json.load(open(ed / "script.json")).get("engage") or None
+    except Exception: return None
+
+
 def record(ed, key, info):
     f = ed / "youtube.json"; d = json.loads(f.read_text()) if f.exists() else {}
     d[key] = info; f.write_text(json.dumps(d, indent=2) + "\n")
@@ -170,12 +191,17 @@ def bulletin(tok, ed, date, video):
     srt = next(iter(sorted(ed.glob(f"{Path(video).stem}.srt"))), None) or next(iter(sorted(ed.glob(f"isobar-{date}*.srt"))), None)
     info["captions"] = add_captions(tok, vid, srt) if srt else False
     info["status"] = check(tok, vid, os.environ.get("YT_PRIVACY") or "public")
+    eng = engage(ed)
+    if eng and eng.get("comment"):
+        info["comment"] = comment(tok, vid, eng["comment"])
     record(ed, "bulletin", info)
 
 
 def shorts(tok, ed, date):
     f = ed / "youtube.json"; b = json.loads(f.read_text()).get("bulletin") if f.exists() else None
     base = dt.datetime.now(dt.timezone.utc)
+    try: asks = {x["slot"]: (x.get("question") or x.get("ask") or "").strip() for x in json.load(open(ed / "editorial.json")).get("shorts") or []}
+    except Exception: asks = {}
     if b and b.get("publishAt"): base = dt.datetime.fromisoformat(b["publishAt"].replace("Z", "+00:00"))
     for n in (1, 2, 3, 4):
         key, v, t = f"short{n}", ed / "shorts" / f"isobar-{date}-short{n}.mp4", ed / "shorts" / f"isobar-{date}-short{n}.txt"
@@ -193,9 +219,13 @@ def shorts(tok, ed, date):
             print(f"youtube: {key} failed: {ex}", flush=True); continue
         vid = res["id"]
         print(f"youtube: {key} uploaded https://youtube.com/shorts/{vid} ({st.get('publishAt') or st['privacyStatus']})", flush=True)
-        record(ed, key, {"id": vid, "url": f"https://youtube.com/shorts/{vid}", "privacy": st["privacyStatus"],
-                         "publishAt": st.get("publishAt"), "status": check(tok, vid, os.environ.get("YT_PRIVACY") or "public"),
-                         "uploaded": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")})
+        info = {"id": vid, "url": f"https://youtube.com/shorts/{vid}", "privacy": st["privacyStatus"],
+                "publishAt": st.get("publishAt"), "status": check(tok, vid, os.environ.get("YT_PRIVACY") or "public"),
+                "uploaded": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+        record(ed, key, info)
+        q = asks.get(n)
+        if q:   # links are not clickable on Shorts, so the Short's own comment asks for comments, never a poll link
+            info["comment"] = comment(tok, vid, f"Your say: {q} Tell us below."); record(ed, key, info)
 
 
 def main():

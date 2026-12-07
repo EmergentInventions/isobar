@@ -26,6 +26,8 @@ def voice(ed, shorts):
     k = kokoro(); lex = lexicon(ed); out = {}
     for sh in shorts:
         segs = [(-1, sh["hook"])] + [(j, p["text"]) for j, p in enumerate(sh["parts"])]
+        if (sh.get("ask") or "").strip():                 # the audience question, last, over the last part's visuals
+            segs.append((len(sh["parts"]), sh["ask"].strip()))
         audio, marks, pos, sr = [], [], 0.0, 24000
         for j, text in segs:
             for s in sentences(text):
@@ -118,6 +120,15 @@ def render(ed, sh, wav, marks, R, story_by_id):
         cs = chunks(s); tot = sum(len(c) for c in cs) or 1; pos = s0
         for c in cs:
             dd = (s1 - s0) * len(c) / tot; cues.append((LEAD + pos, LEAD + pos + dd, c)); pos += dd
+    ask_t, ask_b = None, None
+    if (sh.get("ask") or "").strip():
+        try:
+            am = [m for m in marks if m[3] == len(sh["parts"])]
+            if am:
+                ask_t = LEAD + am[0][0]
+                ask_b = np.array(R.ask_banner(PW, sh.get("question") or sh["ask"], "comment", big=True))
+        except Exception as ex:
+            print(f"shorts: YOUR SAY banner skipped for slot {sh['slot']}: {ex!r}", flush=True); ask_t = None
     cap_cache = {}
     def caption(text):
         if text in cap_cache: return cap_cache[text]
@@ -168,6 +179,10 @@ def render(ed, sh, wav, marks, R, story_by_id):
                 dp.ellipse([x - r, y - r, x + r, y + r], outline=ACC, width=3); dp.ellipse([x - 13, y - 13, x + 13, y + 13], fill=PAPER)
                 dp.ellipse([x - 10, y - 10, x + 10, y + 10], fill=ACC)
             reg = Image.fromarray(arr[PY:PY + PH, PX:PX + PW]); reg.paste(panel, (0, 0), PMASK); arr[PY:PY + PH, PX:PX + PW] = np.array(reg)
+        if ask_t is not None and t >= ask_t:          # YOUR SAY banner slides up over the bottom of the panel
+            bh = ask_b.shape[0]; e = 1 - (1 - min(1.0, (t - ask_t) / 0.4)) ** 3; y0 = PY + PH - bh + int((1 - e) * 40)
+            reg = arr[y0:y0 + bh, PX:PX + PW].astype(np.float32); hh = reg.shape[0]; a = ask_b[:hh, :, 3:4].astype(np.float32) / 255 * e
+            arr[y0:y0 + hh, PX:PX + PW] = (reg * (1 - a) + ask_b[:hh, :, :3] * a).astype(np.uint8)
         cue = next((c for c in cues if c[0] <= t < c[1]), None)
         if cue:
             cim = caption(cue[2]); reg = Image.fromarray(arr[CAP_Y - 100:CAP_Y + 100, PX:W - PX]); reg.paste(cim, (0, 0), cim)
@@ -201,6 +216,8 @@ def post_text(sh, R, story_by_id, ed=None):
     tags = ["#news", "#worldnews"] + [tag(x) for st in sts for x in ([st.get("label")] + (st.get("countries") or [st.get("country") or ""]))]
     tags = list(dict.fromkeys(t for t in tags if t and len(t) > 2))[:8] + ["#IsobarNews"]
     lines = [sh["hook"], ""]
+    if (sh.get("question") or sh.get("ask") or "").strip():
+        lines += [f"Your say: {(sh.get('question') or sh['ask']).strip()} Tell us in the comments.", ""]
     if len(sts) > 1:
         lines += [f"{k}. {st['headline']}" for k, st in enumerate(sts, 1)] + [""]
     lines += ["Ten stories, once a day: the full bulletin is on YouTube (@IsobarNews) and at isobar.news", "", " ".join(tags), ""]

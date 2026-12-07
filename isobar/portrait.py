@@ -89,6 +89,26 @@ def with_captions(fn, name):
     return at
 
 
+def with_ask(fn, name, dur):
+    """YOUR SAY banner (render.ask_banner) above the captions from when the ask is spoken; never fails the scene."""
+    E = R.ENG
+    if not E.get("scene") or name != E["scene"]: return fn
+    try:
+        b = np.array(R.ask_banner(W - 2 * PX, E["question"], E["kind"], big=True)); bh, bw = b.shape[:2]
+        y0 = BOTTOM - bh; t0 = min(max(R.when_said(name, E["ask"]) or dur - 6, 0.5), dur - 2.5)
+        al = b[..., 3:4].astype(np.float32) / 255; rgb = b[..., :3].astype(np.float32)
+    except Exception as ex:
+        print(f"portrait: YOUR SAY banner skipped: {ex!r}", flush=True); return fn
+    def at(t):
+        arr = fn(t)
+        if t < t0: return arr
+        e = 1 - (1 - min(1.0, (t - t0) / 0.45)) ** 3; dy = int((1 - e) * 40)
+        reg = arr[y0 + dy:y0 + dy + bh, PX:PX + bw].astype(np.float32); hh = reg.shape[0]; a = al[:hh] * e
+        arr[y0 + dy:y0 + dy + hh, PX:PX + bw] = (reg * (1 - a) + rgb[:hh] * a).astype(np.uint8)
+        return arr
+    return at
+
+
 def reveal_times(name, texts, first=0.7, gap=1.0, dur=None):
     out = []
     for k, tx in enumerate(texts):
@@ -409,7 +429,7 @@ def encode(job):
     name, start_f, nf, outdir = job
     dur = nf / FPS
     try:
-        fn = with_captions(builder(name)(name, dur), name)
+        fn = with_captions(with_ask(builder(name)(name, dur), name, dur), name)
     except Exception as ex:   # a scene that cannot be built becomes plain paper with captions, never a failed video
         print(f"portrait: {name} fell back to plain paper: {ex!r}", flush=True)
         blank = PAPER.copy(); fn = with_captions(lambda t: blank.copy(), name)
@@ -438,8 +458,8 @@ def main():
         (ed / "stills").mkdir(exist_ok=True)
         from PIL import Image
         for name, _, nf, _ in jobs:
-            dur = nf / FPS; fn = with_captions(builder(name)(name, dur), name)
-            t = min(dur - 1.0, 2.5) if name == "00_sting" else dur * 0.7
+            dur = nf / FPS; fn = with_captions(with_ask(builder(name)(name, dur), name, dur), name)
+            t = min(dur - 1.0, 2.5) if name == "00_sting" else (dur - 1.0 if name == R.ENG.get("scene") else dur * 0.7)
             Image.fromarray(fn(t)).save(ed / "stills" / f"portrait_{name}.png")
         return
     todo = [j for j in jobs if not (outdir / f"{j[0]}.mp4").exists()]

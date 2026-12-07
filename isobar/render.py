@@ -31,6 +31,7 @@ DOC_I = next((i for i, s in enumerate(ST) if s["id"] == DOC.get("story")), None)
 if DOC_I is not None:
     if DOC.get("timeline"): TEXT[f"{DOC_I+2:02d}t_timeline"] = DOC["timeline"]["narration"]
     if DOC.get("clippings"): TEXT[f"{DOC_I+2:02d}c_clips"] = DOC["clippings"]["narration"]
+ENG = S.get("engage") or {}   # today's audience question: banner over its scene from when the ask is spoken
 SFX = {}   # scene -> [(seconds into scene, kind)]; written to sfx_events.json for the music/sound mix
 
 def marks(name):
@@ -847,6 +848,49 @@ def frame(states, sf, pin, t, gt, dur, has_ticker):
         arr = (arr.astype(np.float32) * max(0, fade) + PAPER_ARR.astype(np.float32) * (1 - max(0, fade))).astype(np.uint8)
     return arr
 
+def cta_text(kind):
+    return "Vote in the poll: link in the pinned comment" if kind == "poll" else "Comment below"
+
+def ask_banner(w, question, kind, big=False):
+    """Lower-third for the audience question: red YOUR SAY tab, the question, and what to do. RGBA, width w."""
+    qf, lf, cf = (serif(600, 50), sans("Bold", 26), sans("SemiBold", 30)) if big else (serif(600, 40), sans("Bold", 20), sans("SemiBold", 24))
+    pad = 36 if big else 28
+    probe = ImageDraw.Draw(Image.new("L", (1, 1)))
+    ql = wrap(probe, question, qf, w - 2 * pad)[:3 if big else 2]
+    lh = int(qf.size * 1.18); h = pad + lf.size + 16 + len(ql) * lh + 14 + cf.size + pad
+    im = Image.new("RGBA", (w, h), INK + (255,)); d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, w, 6], fill=ACC)
+    tw = d.textlength("YOUR SAY", font=lf)
+    d.rectangle([pad - 10, pad - 6, pad + tw + 10, pad + lf.size + 6], fill=ACC)
+    d.text((pad, pad + lf.size), "YOUR SAY", font=lf, fill=PAPER, anchor="ls")
+    y = pad + lf.size + 16
+    for ln in ql: d.text((pad, y), ln, font=qf, fill=PAPER); y += lh
+    d.text((pad, y + 14 + cf.size), cta_text(kind), font=cf, fill=(255, 214, 205), anchor="ls")
+    return im
+
+def with_ask(name, res):
+    """Wrap a scene so the YOUR SAY banner slides up from when the ask is spoken. A failure never stops the video."""
+    try:
+        states, sf, pin, dur, has_ticker = res
+        b = np.array(ask_banner(W - 2 * 90, ENG["question"], ENG["kind"]))
+        bh, bw = b.shape[:2]
+        floor = TY if has_ticker else (H - 150 if name.endswith("c_clips") else H)   # clear the ticker / WHAT NEXT band
+        x0, y0 = 90, floor - bh - 24
+        t0 = min(max(when_said(name, ENG["ask"]) or dur - 6, 0.5), dur - 2.5)
+        al = b[..., 3:4].astype(np.float32) / 255; rgb = b[..., :3].astype(np.float32)
+        SFX.setdefault(name, []).append((t0, "soft"))
+        def at(t):
+            arr = states(t) if callable(states) else states[sf(t)].copy()
+            if t < t0: return arr
+            p = min(1.0, (t - t0) / 0.45); e = 1 - (1 - p) ** 3; dy = int((1 - e) * 40)
+            reg = arr[y0 + dy:y0 + dy + bh, x0:x0 + bw].astype(np.float32); hh = reg.shape[0]
+            a = al[:hh] * e
+            arr[y0 + dy:y0 + dy + hh, x0:x0 + bw] = (reg * (1 - a) + rgb[:hh] * a).astype(np.uint8)
+            return arr
+        return at, None, pin, dur, has_ticker
+    except Exception as ex:
+        print(f"render: YOUR SAY banner skipped in {name}: {ex!r}", flush=True); return res
+
 def scenes():
     out = [("00_cold", sc_cold)] if S.get("cold_open") else []
     out += [("00_sting", sc_sting), ("01_intro", sc_intro)]
@@ -856,7 +900,10 @@ def scenes():
         if i == DOC_I:
             if DOC.get("timeline"): out.append((f"{i+2:02d}t_timeline", sc_timeline))
             if DOC.get("clippings"): out.append((f"{i+2:02d}c_clips", sc_clips))
-    return out + [("99_outro", sc_outro)]
+    out += [("99_outro", sc_outro)]
+    if ENG.get("scene"):
+        out = [(n, (lambda n=n, f=f: with_ask(n, f()))) if n == ENG["scene"] else (n, f) for n, f in out]
+    return out
 
 def load_music():
     """assets/music/music.json in the editions repo: the licensed bed and its beat grid (see isobar/music.py)."""

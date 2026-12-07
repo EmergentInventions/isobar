@@ -40,7 +40,9 @@ def run(ed: Path, audio: str):
 
     # 3-6. Per-story rules (EDITORIAL.md section 2)
     for i, st in enumerate(s["stories"], 1):
-        n = st["narration"]; wc = len(n.split()); tag = f"{i:02d} {st['headline'][:50]}"
+        n = st["narration"]
+        if st.get("ask") and n.endswith(st["ask"]): n = n[: -len(st["ask"])].strip()   # the audience question is not story copy
+        wc = len(n.split()); tag = f"{i:02d} {st['headline'][:50]}"
         probs = []
         if len(st["headline"]) > 70: probs.append(f"headline {len(st['headline'])} chars (max 70)")
         if "?" in st["headline"]: probs.append("question mark in headline")
@@ -58,7 +60,23 @@ def run(ed: Path, audio: str):
         if not ATTRIBUTION.search(n): probs.append("no attribution verb (says, according to…)")
         add(not probs, tag, "; ".join(probs))
 
-    # 7. Runtime
+    # 7. Audience question (EDITORIAL.md section 7)
+    e = s.get("engage")
+    if not e:
+        add(False, "Audience question (YOUR SAY)", "none today: add `engage` to editorial.json")
+    else:
+        probs = []
+        if len(e["ask"].split()) > 20: probs.append(f"ask is {len(e['ask'].split())} words (max 20)")
+        if len(e["question"]) > 100: probs.append(f"question {len(e['question'])} chars (max 100)")
+        if e["kind"] == "poll":
+            o = e.get("options") or []
+            if not 2 <= len(o) <= 4: probs.append(f"{len(o)} poll options (2-4)")
+            probs += [f"option '{x[:20]}' over 65 chars" for x in o if len(x) > 65]
+        hits = [w for w in LOADED if re.search(rf"\b{re.escape(w)}\b", e["ask"] + " " + e["question"], re.I)]
+        if hits: probs.append("loaded words: " + ", ".join(hits))
+        add(not probs, f"Audience question ({e['kind']}): {e['question'][:60]}", "; ".join(probs))
+
+    # 8. Runtime
     lf = ed / f"scene_lengths_{audio}.json"
     if lf.exists():
         total = sum(json.load(open(lf)).values())

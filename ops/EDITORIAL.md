@@ -83,6 +83,7 @@ Use only facts present in that story's `summary`, `points` and `headlines`. Neve
   "title_tags": ["", "", ""], "cold_open": "", "teaser": "", "radar_after": 3,
   "doc": {"story": "<id>", "timeline": {"narration": "", "items": [{"date": "", "text": ""}]},
           "clippings": {"narration": "", "next": "", "items": [{"outlet": "", "headline": "", "mark": ""}]}},
+  "engage": {"story": "<id>", "kind": "comment", "question": "", "ask": "", "options": null},
   "notes": "anything the host should know (sensitive stories, close calls, Anthropic-related items)"
 }
 ```
@@ -146,3 +147,38 @@ Add `shorts` to editorial.json: four clips, about 40–60 seconds each, voiced b
 - `text`: 60–80 words for slots 1–3; 25–40 words per part for slot 4. Same rules as the narrations: only facts from that
   story's sources, neutral, British English, attributed, written for the ear. The visuals (map, photo, card) come from
   the story itself, so keep the key figure of the card in the text.
+- `ask` and `question` (every slot): the clip's audience question, see section 7.
+
+## 7. Your say: one audience question a day (`engage`)
+Every edition asks the audience one question, once, at the most salient point. It is spoken at the end of the chosen
+story (or at the end of the clippings wall, if that story has the documentary slot) and shown as a YOUR SAY banner.
+The uploader puts the question at the top of the description and posts it as the channel's first comment for the host
+to pin (the YouTube API cannot pin).
+```json
+"engage": {"story": "<id>", "kind": "comment", "question": "Should the UK lower the voting age to 16?",
+           "ask": "Should the UK lower the voting age to 16? Tell us in the comments."}
+"engage": {"story": "<id>", "kind": "poll", "question": "Will reusable rockets make space travel affordable in your lifetime?",
+           "options": ["Yes", "No", "Not sure"],
+           "ask": "Will reusable rockets make space travel affordable in your lifetime? Vote in our poll, linked in the pinned comment."}
+```
+- **Which story**: the one viewers are most likely to want to talk about: a decision still to come, a trade-off, something
+  that touches their own money, rights, safety or daily life. Prefer a top-3 story or the documentary-slot story (the
+  peak of the show). Never a story whose core is deaths, casualties, victims, a crime against named people, someone's
+  health, or Anthropic/Claude.
+- **The question** (`question`, at most 100 characters, on screen): about the issue, its consequences or the viewer's
+  own experience or expectation ("Do you expect…", "How would… affect you?", "Should X do A or B?"). Neutral: name
+  both options in an either/or; no loaded words, no spectrum labels, never "who is to blame", never a verdict on a
+  named person's character. It must be answerable by an ordinary viewer from the story alone.
+- **The spoken line** (`ask`, at most 20 words): the question in spoken form, then "Tell us in the comments." (comment)
+  or "Vote in our poll, linked in the pinned comment." (poll). Said once; do not repeat it in the outro.
+- **Comment or poll**: comment by default. A poll (`kind: "poll"`, 2-4 `options`, each at most 65 characters, mutually
+  exclusive, always including a neutral option such as "Not sure" or "Too early to say") only when a story poses a
+  clear multiple-choice question, at most twice a week and never two days running: check `engage.kind` in the last six
+  editions' editorial.json. Polls are created by the host on the channel's Posts tab (the API cannot make them), so
+  list the poll text in the final message. The pinned comment links to https://www.youtube.com/@IsobarNews/posts, the
+  newest post on top, so the link never changes.
+- Optional `comment`: the exact pinned-comment text; by default it is built from `question`.
+- **Shorts**: every clip ends with its own question in `shorts[n].ask` (at most 12 words, ending "Tell us in the
+  comments."), plus an optional on-screen `question` (at most 80 characters). The clip covering the `engage` story uses
+  the same question. Shorts always ask for comments, never a poll: links in Shorts comments and descriptions are not
+  clickable.
