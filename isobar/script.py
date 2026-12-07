@@ -103,9 +103,6 @@ def intro_text(spoken, n_top, n_radar, n_all, minutes=None, teaser=None):
     return t
 
 
-POSTS_URL = "https://www.youtube.com/@IsobarNews/posts"
-
-
 def engage_block(e, stories, docs):
     """Today's audience question (EDITORIAL.md section 7). Its spoken `ask` is appended to the narration of the scene
     where it lands: the end of its story, or the end of the clippings wall when that story has the documentary slot.
@@ -116,7 +113,7 @@ def engage_block(e, stories, docs):
     i = next((k for k, x in enumerate(stories) if x["id"] == e.get("story")), None)
     if i is None:
         return None
-    kind = "poll" if e.get("kind") == "poll" and len(e.get("options") or []) >= 2 else "comment"
+    kind = "comment"   # host's rule (7 Dec): videos always ask for comments; polls are an optional manual extra
     ask = e["ask"].strip()
     if docs and docs["story"] == e["story"] and docs.get("clippings"):
         docs["clippings"] = {**docs["clippings"], "narration": docs["clippings"]["narration"].strip() + " " + ask}
@@ -125,11 +122,9 @@ def engage_block(e, stories, docs):
         stories[i]["narration"] = stories[i]["narration"].strip() + " " + ask
         scene = f"{i+2:02d}_story"
     stories[i]["ask"] = ask
-    comment = (e.get("comment") or "").strip() or (
-        f"Today's poll: {e['question']} Vote on our Posts tab: {POSTS_URL}" if kind == "poll"
-        else f"Your say: {e['question']} Tell us below.")
+    comment = (e.get("comment") or "").strip() or f"Your say: {e['question']} Tell us below."
     return {"story": e["story"], "scene": scene, "kind": kind, "ask": ask, "question": e["question"].strip(),
-            "options": (e.get("options") or [])[:5] if kind == "poll" else None, "comment": comment}
+            "comment": comment}
 
 
 def build(d, date, strapline=None):

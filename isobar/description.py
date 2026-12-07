@@ -21,7 +21,7 @@ def main():
     eng = s.get("engage")
     if eng:   # above the fold: the first lines are what shows before "more"
         out += [f"Your say: {eng['question']}",
-                ("Vote in today's poll: https://www.youtube.com/@IsobarNews/posts" if eng["kind"] == "poll" else "Tell us in the comments."), ""]
+                "Tell us in the comments.", ""]
     out += ["Chapters", "0:00 Today's stories"]
     for i, st in enumerate(s["stories"]):
         if i == first_radar and "08a_radar" in at:

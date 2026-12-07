@@ -68,13 +68,10 @@ def run(ed: Path, audio: str):
         probs = []
         if len(e["ask"].split()) > 20: probs.append(f"ask is {len(e['ask'].split())} words (max 20)")
         if len(e["question"]) > 100: probs.append(f"question {len(e['question'])} chars (max 100)")
-        if e["kind"] == "poll":
-            o = e.get("options") or []
-            if not 2 <= len(o) <= 4: probs.append(f"{len(o)} poll options (2-4)")
-            probs += [f"option '{x[:20]}' over 65 chars" for x in o if len(x) > 65]
+        if re.search(r"\b(poll|vote)\b", e["ask"], re.I): probs.append("ask mentions a poll or vote: videos always ask for comments")
         hits = [w for w in LOADED if re.search(rf"\b{re.escape(w)}\b", e["ask"] + " " + e["question"], re.I)]
         if hits: probs.append("loaded words: " + ", ".join(hits))
-        add(not probs, f"Audience question ({e['kind']}): {e['question'][:60]}", "; ".join(probs))
+        add(not probs, f"Audience question: {e['question'][:60]}", "; ".join(probs))
 
     # 8. Runtime
     lf = ed / f"scene_lengths_{audio}.json"

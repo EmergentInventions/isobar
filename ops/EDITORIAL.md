@@ -83,7 +83,7 @@ Use only facts present in that story's `summary`, `points` and `headlines`. Neve
   "title_tags": ["", "", ""], "cold_open": "", "teaser": "", "radar_after": 3,
   "doc": {"story": "<id>", "timeline": {"narration": "", "items": [{"date": "", "text": ""}]},
           "clippings": {"narration": "", "next": "", "items": [{"outlet": "", "headline": "", "mark": ""}]}},
-  "engage": {"story": "<id>", "kind": "comment", "question": "", "ask": "", "options": null},
+  "engage": {"story": "<id>", "question": "", "ask": "", "poll_idea": null},
   "notes": "anything the host should know (sensitive stories, close calls, Anthropic-related items)"
 }
 ```
@@ -153,13 +153,12 @@ Add `shorts` to editorial.json: four clips, about 40–60 seconds each, voiced b
 Every edition asks the audience one question, once, at the most salient point. It is spoken at the end of the chosen
 story (or at the end of the clippings wall, if that story has the documentary slot) and shown as a YOUR SAY banner.
 The uploader puts the question at the top of the description and posts it as the channel's first comment for the host
-to pin (the YouTube API cannot pin).
+to pin (the YouTube API cannot pin). Videos ALWAYS ask for comments, never a poll (host's rule: polls are manual and a
+missed poll would leave a dead call to action).
 ```json
-"engage": {"story": "<id>", "kind": "comment", "question": "Should the UK lower the voting age to 16?",
-           "ask": "Should the UK lower the voting age to 16? Tell us in the comments."}
-"engage": {"story": "<id>", "kind": "poll", "question": "Will reusable rockets make space travel affordable in your lifetime?",
-           "options": ["Yes", "No", "Not sure"],
-           "ask": "Will reusable rockets make space travel affordable in your lifetime? Vote in our poll, linked in the pinned comment."}
+"engage": {"story": "<id>", "question": "Will reusable rockets make space travel affordable in your lifetime?",
+           "ask": "Will reusable rockets make space travel affordable in your lifetime? Tell us in the comments.",
+           "poll_idea": {"question": "...", "options": ["Yes", "No", "Not sure"]}}
 ```
 - **Which story**: the one viewers are most likely to want to talk about: a decision still to come, a trade-off, something
   that touches their own money, rights, safety or daily life. Prefer a top-3 story or the documentary-slot story (the
@@ -169,16 +168,12 @@ to pin (the YouTube API cannot pin).
   own experience or expectation ("Do you expect…", "How would… affect you?", "Should X do A or B?"). Neutral: name
   both options in an either/or; no loaded words, no spectrum labels, never "who is to blame", never a verdict on a
   named person's character. It must be answerable by an ordinary viewer from the story alone.
-- **The spoken line** (`ask`, at most 20 words): the question in spoken form, then "Tell us in the comments." (comment)
-  or "Vote in our poll, linked in the pinned comment." (poll). Said once; do not repeat it in the outro.
-- **Comment or poll**: comment by default. A poll (`kind: "poll"`, 2-4 `options`, each at most 65 characters, mutually
-  exclusive, always including a neutral option such as "Not sure" or "Too early to say") only when a story poses a
-  clear multiple-choice question, at most twice a week and never two days running: check `engage.kind` in the last six
-  editions' editorial.json. Polls are created by the host on the channel's Posts tab (the API cannot make them), so
-  list the poll text in the final message. The pinned comment links to https://www.youtube.com/@IsobarNews/posts, the
-  newest post on top, so the link never changes.
-- Optional `comment`: the exact pinned-comment text; by default it is built from `question`.
+- **The spoken line** (`ask`, at most 20 words): the question in spoken form, then "Tell us in the comments." Never
+  mention a poll or a vote. Said once; do not repeat it in the outro.
+- **Optional `poll_idea`** (not shown or spoken anywhere): only when the question works as a clear multiple choice,
+  at most twice a week; 2-4 mutually exclusive options of at most 65 characters, always with a neutral option such as
+  "Not sure". It is only listed at the end of the daily message, for the host to add by hand if he has time.
+- Optional `comment`: the exact pinned-comment text; by default "Your say: <question> Tell us below."
 - **Shorts**: every clip ends with its own question in `shorts[n].ask` (at most 12 words, ending "Tell us in the
   comments."), plus an optional on-screen `question` (at most 80 characters). The clip covering the `engage` story uses
-  the same question. Shorts always ask for comments, never a poll: links in Shorts comments and descriptions are not
-  clickable.
+  the same question.

@@ -849,7 +849,7 @@ def frame(states, sf, pin, t, gt, dur, has_ticker):
     return arr
 
 def cta_text(kind):
-    return "Vote in the poll: link in the pinned comment" if kind == "poll" else "Comment below"
+    return "Comment below"   # always comments (host's rule); polls are an optional manual extra
 
 def ask_banner(w, question, kind, big=False):
     """Lower-third for the audience question: red YOUR SAY tab, the question, and what to do. RGBA, width w."""
