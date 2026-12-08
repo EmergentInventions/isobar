@@ -73,6 +73,9 @@ Use only facts present in that story's `summary`, `points` and `headlines`. Neve
     (for a range, `value` is the midpoint and `text` the range, e.g. "29–30%")
   - seats: `{"kind": "seats", "title": "Seats in the 130-seat Parliament", "total": 130, "majority": 66, "source": "...", "items": [{"label": "...", "value": 65}]}`
     (values must add up to `total`; list the governing side first)
+  - US parties are coloured automatically: Democrats blue, Republicans red. Label them plainly ("Democrats",
+    "Republicans", "House Republicans", "GOP") or tag candidates "(D)" / "(R)", e.g. "Ossoff (D)"; if a label can't
+    say it, add `"party": "D"` or `"party": "R"` to the item. Other parties keep the house colours.
   Number cards (`"kind": "number"`) count up on screen automatically.
 
 ## 3. editorial.json shape

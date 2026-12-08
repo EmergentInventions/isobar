@@ -640,16 +640,45 @@ def counted(big, p):
     s_ = f"{x:,.{dec}f}" if "," in num else f"{x:.{dec}f}"
     return pre + s_ + post
 
+# US party colours follow audience expectation: Democrats blue, Republicans red (Isobar red).
+# Matched only on clear US labels, so "Social Democrats", "Sweden Democrats" or the DUP never turn blue.
+DEM_BLUE, NEUTRAL = (36, 84, 158), (150, 146, 140)
+_US_PREFIX = re.compile(r"^(the |us |u\.s\. |house |senate |congressional )+")
+_DEM = {"democrat", "democrats", "democratic", "democratic party", "dem", "dems"}
+_REP = {"republican", "republicans", "republican party", "gop", "rep", "reps"}
+def party_colour(item):
+    """Fixed colour for a US party, from an explicit "party": "D"/"R" on the item, a label such as "Democrats",
+    "House Republicans" or "GOP", or a candidate tagged "(D)" / "(R)". None for anything else."""
+    tag = str(item.get("party", "")).strip().upper()
+    if tag in ("D", "DEM", "DEMOCRAT", "DEMOCRATIC"): return DEM_BLUE
+    if tag in ("R", "REP", "REPUBLICAN", "GOP"): return ACC
+    label = str(item.get("label", ""))
+    m = re.search(r"\((D|Dem|R|Rep|GOP)\b[^)]*\)", label)
+    if m: return DEM_BLUE if m.group(1).upper().startswith("D") else ACC
+    key = _US_PREFIX.sub("", re.sub(r"[^\w. ]", "", label.lower()).strip()).strip()
+    return DEM_BLUE if key in _DEM else ACC if key in _REP else None
+
+def chart_colours(items, palette):
+    """One colour per item: party colours where they apply; the rest take palette colours not already in use."""
+    fixed = [party_colour(x) for x in items]
+    pool = [col for col in palette if col not in fixed] or [NEUTRAL]; out, k = [], 0
+    for f in fixed:
+        if f: out.append(f)
+        else: out.append(pool[k % len(pool)]); k += 1
+    return out
+
 def chart_card(c, w, h, p=1.0):
     """Animated data panel: 'bars' (horizontal bars) or 'seats' (parliament semicircle). p is the animation 0..1."""
     im = Image.new("RGB", (w, h), (239, 233, 222)); d = ImageDraw.Draw(im); e = 1 - (1 - min(1, p)) ** 3
     d.text((32, 46), c.get("title", "").upper(), font=sans("Bold", 18), fill=ACC, anchor="ls")
     if c["kind"] == "bars":
         items = c["items"]; mx = max(x["value"] for x in items) * 1.38; y = 110; bw = w - 64
-        for x in items:
+        # all red as before, unless a US party is charted: then parties get their colours and the rest go grey
+        bcols = chart_colours(items, [NEUTRAL]) if any(party_colour(x) for x in items) else [ACC] * len(items)
+        for x, bc in zip(items, bcols):
             d.text((32, y), x["label"], font=sans("SemiBold", 24), fill=INK, anchor="ls")
             d.rectangle([32, y + 16, 32 + bw, y + 52], fill=(226, 219, 206))
-            d.rectangle([32, y + 16, 32 + int(bw * x["value"] / mx * e), y + 52], fill=ACC)
+            d.rectangle([32, y + 16, 32 + int(bw * x["value"] / mx * e), y + 52], fill=bc)
             if e > 0.6: d.text((32 + int(bw * x["value"] / mx * e) + 12, y + 44), x.get("text", f'{x["value"]}{c.get("unit", "")}'),
                                font=serif(600, 30), fill=INK, anchor="ls")
             y += 104
@@ -662,8 +691,8 @@ def chart_card(c, w, h, p=1.0):
             for j in range(n):
                 a = math.pi * (1 - j / max(1, n - 1)); pts.append((a, cx + r * math.cos(a), cy - r * math.sin(a)))
         pts.sort(key=lambda q: -q[0])
-        cols = [ACC, INK, (150, 146, 140), (190, 120, 100)]; owner = []
-        for k, x in enumerate(c["items"]): owner += [cols[k % len(cols)]] * x["value"]
+        cols = chart_colours(c["items"], [ACC, INK, NEUTRAL, (190, 120, 100)]); owner = []
+        for k, x in enumerate(c["items"]): owner += [cols[k]] * x["value"]
         shown = int(total * e); rad = 7
         for k, (_, x_, y_) in enumerate(pts):
             col = owner[k] if k < shown and k < len(owner) else (222, 214, 200)
@@ -675,7 +704,7 @@ def chart_card(c, w, h, p=1.0):
         for k, x in enumerate(c["items"]):
             t_ = f'{x["label"]} {x["value"] if e > 0.95 else int(x["value"] * e)}'
             if lx + 24 + d.textlength(t_, font=LF) > w - 24: lx, ly = 32, ly + 28     # wrap the legend
-            d.ellipse([lx, ly - 14, lx + 16, ly + 2], fill=cols[k % len(cols)])
+            d.ellipse([lx, ly - 14, lx + 16, ly + 2], fill=cols[k])
             d.text((lx + 24, ly), t_, font=LF, fill=INK, anchor="ls"); lx += d.textlength(t_, font=LF) + 44
     if c.get("source"):
         d.text((w - 24, h - 20), c["source"], font=sans("Regular", 15), fill=SOFT, anchor="rs")
